@@ -19,9 +19,13 @@ import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -34,8 +38,12 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Runs in the background: finds the micro:bit weather board, stays connected,
- * and passes every line it sends to WeatherStore. Reconnects on its own.
+ * Runs in the background and passes every reading to WeatherStore.
+ * Two ways in:
+ *  - USB (preferred): a classroom micro:bit plugged into the panel hears the
+ *    weather board by micro:bit radio and sends each reading as a text line.
+ *  - Bluetooth (older weather-board program): finds the micro:bit, stays
+ *    connected and reconnects on its own. Used only when no micro:bit is on USB.
  */
 @SuppressLint("MissingPermission")
 public class WeatherService extends Service {
@@ -45,6 +53,7 @@ public class WeatherService extends Service {
     static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
     static final String ACTION_FORGET = "org.dreamslab.weather.FORGET";
+    static final String ACTION_USB_PERMISSION = "org.dreamslab.weather.USB_PERMISSION";
     static final String CHANNEL = "weather";
     static final int NOTE_ID = 1;
 
@@ -61,8 +70,14 @@ public class WeatherService extends Service {
     private final StringBuilder lineBuf = new StringBuilder();
     private final Set<String> notWeatherBoards = new HashSet<>();
 
+    // USB micro:bit
+    private UsbManager usb;
+    private final UsbLink link = new UsbLink();
+    private long usbOpened = 0;
+    private long usbLastData = 0;
+    private long usbAskedAt = 0;
+
     public static void start(Context ctx) {
-        if (!MainActivity.hasBluetoothPermissions(ctx)) return;
         Intent i = new Intent(ctx, WeatherService.class);
         try {
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
@@ -85,6 +100,13 @@ public class WeatherService extends Service {
         store = WeatherStore.get(this);
         BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
         adapter = bm == null ? null : bm.getAdapter();
+        usb = (UsbManager) getSystemService(Context.USB_SERVICE);
+        IntentFilter f = new IntentFilter();
+        f.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+        f.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+        f.addAction(ACTION_USB_PERMISSION);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbEvents, f, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(usbEvents, f);
         goForeground("Starting…");
         handler.postDelayed(watchdog, 5000);
     }
@@ -105,6 +127,8 @@ public class WeatherService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        try { unregisterReceiver(usbEvents); } catch (Exception ignored) { }
+        link.close();
         stopScan();
         closeGatt();
         super.onDestroy();
@@ -123,6 +147,7 @@ public class WeatherService extends Service {
     };
 
     private void tick() {
+        if (tickUsb()) { updateNote(); return; }
         long now = System.currentTimeMillis();
         if (!MainActivity.hasBluetoothPermissions(this)) { store.setState("no_permission"); return; }
         if (adapter == null) { store.setState("no_bluetooth"); return; }
@@ -147,6 +172,75 @@ public class WeatherService extends Service {
         else startScan();
         updateNote();
     }
+
+    // ---------- USB: a classroom micro:bit plugged into the panel ----------
+
+    /** Handles the USB micro:bit. Returns true if one is plugged in (Bluetooth is then not used). */
+    private boolean tickUsb() {
+        UsbDevice d = UsbLink.find(usb);
+        if (d == null) {
+            if (link.isOpen()) link.close();
+            return false;
+        }
+        // A micro:bit is plugged in: that is our source, so stop any Bluetooth work.
+        stopScan();
+        closeGatt();
+        long now = System.currentTimeMillis();
+        if (!usb.hasPermission(d)) {
+            if (link.isOpen()) link.close();
+            store.setState("usb_permission");
+            if (now - usbAskedAt > 60000) {
+                usbAskedAt = now;
+                Intent i = new Intent(ACTION_USB_PERMISSION).setPackage(getPackageName());
+                int fl = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
+                try { usb.requestPermission(d, PendingIntent.getBroadcast(this, 0, i, fl)); } catch (Exception ignored) { }
+            }
+            return true;
+        }
+        if (!link.isOpen() || link.device() == null || link.device().getDeviceId() != d.getDeviceId()) {
+            if (!link.open(usb, d, new UsbLink.Listener() {
+                @Override public void onLine(final String line) {
+                    handler.post(new Runnable() { @Override public void run() { onUsbLine(line); } });
+                }
+            })) {
+                store.setState("usb_error");
+                return true;
+            }
+            usbOpened = now;
+            usbLastData = 0;
+            store.setBoardName("micro:bit on USB");
+        }
+        long since = usbLastData > 0 ? now - usbLastData : now - usbOpened;
+        if (usbLastData > 0 && since < 60000) store.setState("connected");
+        else if (since < 60000) store.setState("listening");
+        else store.setState("usb_no_signal");
+        return true;
+    }
+
+    private void onUsbLine(String line) {
+        if (!link.isOpen()) return;
+        boolean wasConnected = "connected".equals(store.getState());
+        if (store.addLine(line)) {
+            usbLastData = System.currentTimeMillis();
+            store.setState("connected");
+            updateNote();
+        } else if (!wasConnected) {
+            updateNote();
+        }
+    }
+
+    private final BroadcastReceiver usbEvents = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String a = i.getAction();
+            if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(a)) usbAskedAt = 0;
+            if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(a)) {
+                UsbDevice d = i.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                if (d != null && link.device() != null && d.getDeviceId() == link.device().getDeviceId()) link.close();
+            }
+            // Give Android a moment, then re-check everything.
+            handler.postDelayed(new Runnable() { @Override public void run() { tick(); } }, 500);
+        }
+    };
 
     // ---------- finding the board ----------
 
@@ -316,6 +410,9 @@ public class WeatherService extends Service {
             return "Connected · " + Math.round(store.getTemp()) + " °C";
         }
         if ("connected".equals(s)) return "Connected to the weather board";
+        if ("listening".equals(s)) return "Listening for the weather board…";
+        if ("usb_no_signal".equals(s)) return "Can't hear the weather board";
+        if ("usb_permission".equals(s)) return "Open the app to allow the micro:bit";
         if ("bt_off".equals(s)) return "Bluetooth is off";
         if ("no_permission".equals(s)) return "Open the app to allow Bluetooth";
         return "Looking for the weather board…";

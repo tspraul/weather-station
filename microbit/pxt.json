@@ -1,24 +1,13 @@
 {
     "name": "weather-board",
     "version": "0.1.0",
-    "description": "DFRobot Environment Science board -> Bluetooth for the MAXHUB weather app",
+    "description": "DFRobot Environment Science board -> micro:bit radio -> classroom micro:bits -> MAXHUB app",
     "dependencies": {
         "core": "*",
-        "bluetooth": "*"
+        "radio": "*"
     },
     "files": [
         "main.ts"
     ],
-    "yotta": {
-        "config": {
-            "microbit-dal": {
-                "bluetooth": {
-                    "open": 1,
-                    "whitelist": 0,
-                    "security_level": null
-                }
-            }
-        }
-    },
     "preferredEditor": "tsprj"
 }

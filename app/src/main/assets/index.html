@@ -39,10 +39,9 @@ main{flex:1;overflow:auto;padding:28px 32px 40px}
 .card .val{font-size:84px;font-weight:700;line-height:1.05;letter-spacing:-1px}
 .card .val small{font-size:40px;font-weight:600;margin-left:6px;color:var(--muted)}
 .card .hint{font-size:19px;color:var(--muted)}
-.card.temp{grid-row:span 2;background:var(--warm-soft);border-color:#f3c8b3;justify-content:center}
+.card.temp{background:var(--warm-soft);border-color:#f3c8b3;justify-content:center}
 .card.temp .val{font-size:170px;color:var(--warm)}
 .card.temp .val small{font-size:70px;color:var(--warm)}
-.card.wide{grid-column:span 2}
 .card.hum{background:var(--blue-soft);border-color:#bcd3f1}
 .card.hum .val{color:var(--blue)}
 .updated{margin-top:18px;font-size:20px;color:var(--muted)}
@@ -109,6 +108,13 @@ svg text{font-family:inherit}
 
 footer{padding:6px 32px;font-size:16px;color:#8a8a95;display:flex;gap:18px}
 footer a{color:#8a8a95}
+.toggles{display:flex;flex-direction:column;gap:12px;margin:6px 0 4px}
+.toggle{display:flex;align-items:center;gap:16px;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:12px 18px;font-size:23px;font-weight:600;text-align:left;min-width:420px}
+.toggle .sw{width:62px;height:34px;border-radius:999px;background:#c9ccd4;position:relative;flex:none;transition:background .15s}
+.toggle .sw:after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}
+.toggle.on{border-color:var(--blue);background:var(--blue-soft)}
+.toggle.on .sw{background:var(--blue)}
+.toggle.on .sw:after{left:32px}
 </style>
 </head>
 <body>
@@ -128,27 +134,33 @@ footer a{color:#8a8a95}
   <!-- NOW -->
   <section id="now" class="page on">
     <div class="cards">
-      <div class="card temp">
+      <div class="card temp" id="cardT">
         <div class="label">Temperature <span class="zh">气温</span></div>
         <div class="val" id="vT">--<small>°C</small></div>
         <div class="hint" id="vTf"></div>
       </div>
-      <div class="card hum wide">
+      <div class="card hum" id="cardH">
         <div class="label">Humidity <span class="zh">湿度</span></div>
         <div class="val" id="vH">--<small>%</small></div>
         <div class="hint">How much water is in the air 空气中的水汽</div>
       </div>
-      <div class="card">
+      <div class="card" id="cardP">
+        <div class="label">Air pressure <span class="zh">气压</span></div>
+        <div class="val" id="vP">--<small>hPa</small></div>
+        <div class="hint">The weight of the air above us 头顶空气的重量</div>
+      </div>
+      <div class="card" id="cardU">
         <div class="label">UV <span class="zh">紫外线</span></div>
         <div class="val" id="vU">--</div>
         <div class="hint" id="vUh">UV index 紫外线指数</div>
       </div>
-      <div class="card">
+      <div class="card" id="cardL">
         <div class="label">Light <span class="zh">光照</span></div>
         <div class="val" id="vL">--</div>
         <div class="hint" id="vLh">Brightness 亮度</div>
       </div>
     </div>
+    <div class="empty" id="noSensors" style="display:none">All the sensor readings are turned off. Tap <b>Sensors 传感器</b> at the bottom to turn some on. 所有传感器读数都已关闭。</div>
     <div class="updated" id="updated"></div>
 
     <div class="help" id="help">
@@ -209,6 +221,9 @@ footer a{color:#8a8a95}
           <button data-v="high" class="on">Highest temp <span class="zh">最高气温</span></button>
           <button data-v="low">Lowest temp <span class="zh">最低气温</span></button>
           <button data-v="hum">Humidity <span class="zh">湿度</span></button>
+          <button data-v="pres">Air pressure <span class="zh">气压</span></button>
+          <button data-v="uv">Highest UV <span class="zh">最高紫外线</span></button>
+          <button data-v="light">Brightest <span class="zh">最亮</span></button>
           <button data-v="sky">Sky <span class="zh">天空</span></button>
           <button data-v="wind">Wind <span class="zh">风</span></button>
         </div>
@@ -264,7 +279,7 @@ footer a{color:#8a8a95}
     <div class="note" id="climateNote"></div>
   </section>
 </main>
-<footer><span id="ver"></span><a href="#" id="forget">Use a different micro:bit</a></footer>
+<footer><span id="ver"></span><a href="#" id="sensorsLink">Sensors 传感器</a><a href="#" id="forget">Use a different micro:bit</a></footer>
 </div>
 
 <div class="veil" id="veil">
@@ -275,6 +290,15 @@ footer a{color:#8a8a95}
       <button class="btn" id="popClear">Clear 清除</button>
       <button class="btn primary" id="popClose">Done 完成</button>
     </div>
+  </div>
+</div>
+
+<div class="veil" id="sensorVeil">
+  <div class="pop">
+    <h2>Which readings to show <span class="zh">显示哪些读数</span></h2>
+    <div class="toggles" id="sensorToggles"></div>
+    <div class="note" style="margin:6px 0 14px">Turned-off readings are hidden on every page but still saved. 关闭的读数会隐藏，但仍会保存。<br>Each panel keeps its own choice. 每个屏幕各自保存。</div>
+    <button class="btn primary" id="sensorDone">Done 完成</button>
   </div>
 </div>
 
@@ -343,6 +367,50 @@ function shortDate(key) { var p = key.split("-"); return (+p[1]) + "/" + (+p[2])
 function $(id) { return document.getElementById(id); }
 function parse(s, dflt) { try { return JSON.parse(s); } catch (e) { return dflt; } }
 
+// ---------- which sensor readings this panel shows ----------
+var SENSORS = [
+  { id: "t", en: "Temperature",  zh: "气温" },
+  { id: "h", en: "Humidity",     zh: "湿度" },
+  { id: "p", en: "Air pressure", zh: "气压" },
+  { id: "u", en: "UV",           zh: "紫外线" },
+  { id: "l", en: "Light",        zh: "光照" }
+];
+var SENSORS_DEFAULT = "t,h,u,l";
+function sensorList() { var v = getPref("sensors") || SENSORS_DEFAULT; return v === "none" ? [] : v.split(","); }
+function sensorOn(id) { return sensorList().indexOf(id) >= 0; }
+function setSensor(id, on) {
+  var l = sensorList().filter(function (x) { return x !== id; });
+  if (on) l.push(id);
+  setPref("sensors", l.length ? SENSORS.map(function (x) { return x.id; }).filter(function (x) { return l.indexOf(x) >= 0; }).join(",") : "none");
+}
+function renderSensorToggles() {
+  var box = $("sensorToggles");
+  box.innerHTML = "";
+  SENSORS.forEach(function (x) {
+    var b = document.createElement("button"), on = sensorOn(x.id);
+    b.className = "toggle" + (on ? " on" : "");
+    b.innerHTML = '<span class="sw"></span>' + x.en + ' <span class="zh">' + x.zh + '</span>';
+    b.onclick = function () { setSensor(x.id, !on); renderSensorToggles(); render(); };
+    box.appendChild(b);
+  });
+}
+// Hide graph choices for readings that are turned off.
+var MEASURE_SENSOR = { high: "t", low: "t", hum: "h", pres: "p", uv: "u", light: "l" };
+function applySensorsToControls() {
+  var bs = $("gMeasure").querySelectorAll("button"), cur = null, first = null;
+  for (var i = 0; i < bs.length; i++) {
+    var v = bs[i].getAttribute("data-v"), need = MEASURE_SENSOR[v];
+    var show = !need || sensorOn(need);
+    bs[i].style.display = show ? "" : "none";
+    if (show && !first) first = bs[i];
+    if (show && v === opts.gMeasure) cur = bs[i];
+  }
+  if (!cur && first) {
+    for (var j = 0; j < bs.length; j++) bs[j].classList.toggle("on", bs[j] === first);
+    opts.gMeasure = first.getAttribute("data-v");
+  }
+}
+
 // ---------- tabs and segmented buttons ----------
 var tabs = document.querySelectorAll(".tab");
 for (var i = 0; i < tabs.length; i++) tabs[i].onclick = function () {
@@ -387,6 +455,8 @@ function openPop(kind, key) {
 }
 $("popClose").onclick = function () { $("veil").classList.remove("on"); };
 $("popClear").onclick = function () { OBS[popKind].save(popDate, ""); $("veil").classList.remove("on"); render(); };
+$("sensorsLink").onclick = function (e) { e.preventDefault(); renderSensorToggles(); $("sensorVeil").classList.add("on"); };
+$("sensorDone").onclick = function () { $("sensorVeil").classList.remove("on"); render(); };
 $("forget").onclick = function (e) {
   e.preventDefault();
   if (confirm("Forget this micro:bit and look for a new one?")) Weather.forgetBoard();
@@ -401,7 +471,11 @@ var STATES = {
   starting:      ["wait", "Starting… 启动中"],
   bt_off:        ["wait", "Bluetooth is off 蓝牙已关闭"],
   no_permission: ["wait", "Needs Bluetooth permission 需要蓝牙权限"],
-  no_bluetooth:  ["wait", "No Bluetooth on this device 没有蓝牙"]
+  no_bluetooth:  ["wait", "No Bluetooth on this device 没有蓝牙"],
+  listening:     ["wait", "Listening… 正在接收"],
+  usb_no_signal: ["wait", "Can't hear the weather board 收不到信号"],
+  usb_permission:["wait", "Allow the micro:bit 允许使用 micro:bit"],
+  usb_error:     ["wait", "micro:bit problem micro:bit 出错"]
 };
 function fmt1(v) { return v == null ? "--" : (Math.round(v * 10) / 10).toFixed(1); }
 function ago(ms) {
@@ -418,6 +492,29 @@ function uvWord(u) {
   if (u < 8) return "High: shade at midday 高：中午找阴凉";
   return "Very high: stay in shade 很高：待在阴凉处";
 }
+function layoutCards() {
+  var tOn = sensorOn("t"), others = [];
+  $("cardT").style.display = tOn ? "" : "none";
+  ["H", "P", "U", "L"].forEach(function (k) {
+    var c = $("card" + k), on = sensorOn(k.toLowerCase());
+    c.style.display = on ? "" : "none";
+    c.style.gridColumn = ""; c.style.gridRow = "";
+    if (on) others.push(c);
+  });
+  var grid = document.querySelector("#now .cards"), n = others.length;
+  $("noSensors").style.display = tOn || n ? "none" : "block";
+  var T = $("cardT");
+  if (tOn) {
+    grid.style.gridTemplateColumns = n ? "1.4fr 1fr 1fr" : "1fr";
+    T.style.gridColumn = "1"; T.style.gridRow = n ? "span 2" : "";
+    if (n === 1) { others[0].style.gridColumn = "2 / span 2"; others[0].style.gridRow = "span 2"; }
+    if (n === 2) { others[0].style.gridColumn = "2 / span 2"; others[1].style.gridColumn = "2 / span 2"; }
+    if (n === 3) others[0].style.gridColumn = "2 / span 2";
+  } else {
+    grid.style.gridTemplateColumns = "1fr 1fr";
+    if (n % 2 === 1) others[0].style.gridColumn = "span 2";
+  }
+}
 function renderNow() {
   var s = parse(Weather.status(), {});
   var st = STATES[s.state] || STATES.starting;
@@ -431,12 +528,25 @@ function renderNow() {
   $("vU").textContent = s.u != null ? Math.round(s.u) : "--";
   $("vUh").textContent = uvWord(s.u);
   $("vL").textContent = s.l != null ? s.l : "--";
+  $("vP").innerHTML = (s.p != null ? Math.round(s.p * 10) : "--") + "<small>hPa</small>";
+  layoutCards();
   $("updated").textContent = s.time ? "Last reading 最新读数: " + ago(s.now - s.time) + (fresh ? "" : "  ·  old reading 旧读数") : "No readings yet 还没有读数";
 
   var help = $("help"), btns = $("helpBtns");
   btns.innerHTML = "";
   var title = "", text = "";
-  if (s.state === "bt_off") {
+  if (s.state === "usb_permission") {
+    title = "Allow the plugged-in micro:bit 允许使用插入的 micro:bit";
+    text = "Tap OK on the pop-up, and tick \u201cAlways\u201d or \u201cUse by default\u201d so it won't ask again. No pop-up? Unplug the micro:bit and plug it in again.";
+  } else if (s.state === "usb_error") {
+    title = "The micro:bit isn't answering micro:bit 没有响应";
+    text = "Unplug the micro:bit from the panel and plug it in again.";
+  } else if (s.state === "usb_no_signal" || s.state === "listening") {
+    if (s.state === "usb_no_signal") {
+      title = "Can't hear the weather board 收不到气象板的信号";
+      text = "Press button A on the micro:bit plugged into this panel: \u2713 means it hears the weather board. If it shows \u2717, check the weather board has power, or put a repeater micro:bit in the corridor between them.";
+    }
+  } else if (s.state === "bt_off") {
     title = "Bluetooth is off 蓝牙已关闭";
     text = "Turn Bluetooth on so the panel can hear the weather board.";
     addBtn("Turn on Bluetooth 打开蓝牙", function () { Weather.turnOnBluetooth(); }, true);
@@ -446,7 +556,7 @@ function renderNow() {
     addBtn("Allow Bluetooth 允许", function () { Weather.fixPermissions(); }, true);
   } else if (s.state !== "connected" && !s.savedBoard) {
     title = "Looking for the weather board 正在寻找气象板";
-    text = "Check that the micro:bit on the weather board has power: press its button A and it should show ✗ or ✓. Keep it close to the panel the first time.";
+    text = "Plug the classroom micro:bit into this panel's USB port. (Some ports belong to the built-in PC; if nothing happens, try another port.)";
   } else if (s.state !== "connected" && s.time && s.now - s.time > 5 * 60000) {
     title = "Can't hear the weather board 收不到气象板的信号";
     text = "Check the board's battery, or move it a little closer to the panel.";
@@ -476,12 +586,15 @@ function dayRows(nDays, schoolOnly, skipToday) {
   var byDay = {};
   rows.forEach(function (r) {
     var d = new Date(r[0]), key = ymd(d), hr = d.getHours();
-    var o = byDay[key] || (byDay[key] = { key: key, dow: d.getDay(), hi: null, lo: null, hs: 0, hn: 0 });
+    var o = byDay[key] || (byDay[key] = { key: key, dow: d.getDay(), hi: null, lo: null, hs: 0, hn: 0, ps: 0, pn: 0, uv: null, lmax: null });
     if (r[1] != null) {
       if (o.hi == null || r[1] > o.hi) o.hi = r[1];
       if (o.lo == null || r[1] < o.lo) o.lo = r[1];
     }
     if (r[2] != null && hr >= 8 && hr < 15) { o.hs += r[2]; o.hn++; }
+    if (r[3] != null && r[3] > 0 && hr >= 8 && hr < 15) { o.ps += r[3] * 10; o.pn++; }
+    if (r[4] != null && (o.uv == null || r[4] > o.uv)) o.uv = r[4];
+    if (r[5] != null && (o.lmax == null || r[5] > o.lmax)) o.lmax = r[5];
   });
   var todayKey = ymd(new Date());
   var keys = Object.keys(byDay).sort().filter(function (k) { return !(skipToday && k === todayKey); });
@@ -490,11 +603,28 @@ function dayRows(nDays, schoolOnly, skipToday) {
     var o = byDay[keys[i]];
     if (schoolOnly && (o.dow === 0 || o.dow === 6)) continue;
     o.hum = o.hn ? o.hs / o.hn : null;
+    o.pres = o.pn ? o.ps / o.pn : null;
     out.unshift(o);
   }
   return out;
 }
 
+// Table columns for each sensor
+var HOUR_COLS = [
+  { s: "t", th: "Temperature (°C)<span>气温</span>", f: function (r) { return r[1] == null ? "–" : Math.round(r[1]); } },
+  { s: "h", th: "Humidity (%)<span>湿度</span>",     f: function (r) { return r[2] == null ? "–" : Math.round(r[2]); } },
+  { s: "p", th: "Air pressure (hPa)<span>气压</span>", f: function (r) { return r[3] == null || !r[3] ? "–" : Math.round(r[3] * 10); } },
+  { s: "u", th: "UV<span>紫外线</span>",              f: function (r) { return r[4] == null ? "–" : Math.round(r[4]); } },
+  { s: "l", th: "Light<span>光照</span>",             f: function (r) { return r[5] == null ? "–" : Math.round(r[5]); } }
+];
+var DAY_COLS = [
+  { s: "t", th: "Highest (°C)<span>最高气温</span>",   f: function (o) { return o.hi; } },
+  { s: "t", th: "Lowest (°C)<span>最低气温</span>",    f: function (o) { return o.lo; } },
+  { s: "h", th: "Humidity (%)<span>湿度</span>",       f: function (o) { return o.hum; } },
+  { s: "p", th: "Air pressure (hPa)<span>气压</span>", f: function (o) { return o.pres; } },
+  { s: "u", th: "Highest UV<span>最高紫外线</span>",    f: function (o) { return o.uv; } },
+  { s: "l", th: "Brightest<span>最亮</span>",           f: function (o) { return o.lmax; } }
+];
 function renderTable() {
   var out = $("tableOut"), note = $("tableNote");
   var hours = opts.tKind === "hours";
@@ -513,11 +643,16 @@ function renderTable() {
     rows.forEach(function (r) {
       var d = new Date(r[0]), hr = d.getHours();
       if (ymd(d) !== key || hr < 7 || hr > 17 || seen[hr]) return;  // first reading in each hour
-      seen[hr] = 1; list.push([hr, r[1], r[2]]);
+      seen[hr] = 1; list.push(r);
     });
+    var hcols = HOUR_COLS.filter(function (c) { return sensorOn(c.s); });
+    if (!hcols.length) { out.innerHTML = '<div class="empty">All the sensor readings are turned off. Tap <b>Sensors 传感器</b> at the bottom. 所有传感器读数都已关闭。</div>'; note.textContent = ""; return; }
     if (!list.length) { out.innerHTML = '<div class="empty">No readings for this day. 这一天没有读数。</div>'; note.textContent = ""; return; }
-    html = "<table><tr><th>Time<span>时间</span></th><th>Temperature (°C)<span>气温</span></th><th>Humidity (%)<span>湿度</span></th></tr>";
-    list.forEach(function (r) { html += "<tr><td>" + r[0] + ":00</td><td>" + Math.round(r[1]) + "</td><td>" + Math.round(r[2]) + "</td></tr>"; });
+    html = "<table><tr><th>Time<span>时间</span></th>" + hcols.map(function (c) { return "<th>" + c.th + "</th>"; }).join("") + "</tr>";
+    list.forEach(function (r) {
+      var hr = new Date(r[0]).getHours();
+      html += "<tr><td>" + hr + ":00</td>" + hcols.map(function (c) { return "<td>" + c.f(r) + "</td>"; }).join("") + "</tr>";
+    });
     out.innerHTML = html + "</table>";
     note.textContent = "The first reading in each hour from 7:00 to 17:00, rounded to whole numbers. 7:00–17:00 每小时的第一个读数，四舍五入到整数。";
     return;
@@ -525,21 +660,36 @@ function renderTable() {
   var days = dayRows(+opts.tCount, opts.tWeek === "school");
   if (!days.length) { out.innerHTML = '<div class="empty">No readings yet. Leave the board running for a day. 还没有读数。</div>'; note.textContent = ""; return; }
   var sky = OBS.sky.load(), wind = OBS.wind.load();
-  html = "<table><tr><th>Date<span>日期</span></th><th>Sky<span>天空</span></th><th>Wind<span>风</span></th><th>Highest (°C)<span>最高气温</span></th><th>Lowest (°C)<span>最低气温</span></th><th>Humidity (%)<span>湿度</span></th></tr>";
+  var dcols = DAY_COLS.filter(function (c) { return sensorOn(c.s); });
+  html = "<table><tr><th>Date<span>日期</span></th><th>Sky<span>天空</span></th><th>Wind<span>风</span></th>" + dcols.map(function (c) { return "<th>" + c.th + "</th>"; }).join("") + "</tr>";
   days.forEach(function (o) {
     var s = skyById(sky[o.key]), w = obsItem("wind", wind[o.key]);
     var dl = o.key === ymd(new Date()) ? niceDate(o.key) + '<br><span class="zh" style="font-size:18px">today so far 今天到现在</span>' : niceDate(o.key);
-    html += "<tr><td>" + dl + '</td><td class="sk" data-k="' + o.key + '">' + (s ? s.ic : '<span class="none">tap 点击</span>') + '</td><td class="sk" data-kind="wind" data-k="' + o.key + '">' + (w ? w.ic : '<span class="none">tap 点击</span>') + "</td><td>" +
-      (o.hi == null ? "–" : Math.round(o.hi)) + "</td><td>" + (o.lo == null ? "–" : Math.round(o.lo)) + "</td><td>" + (o.hum == null ? "–" : Math.round(o.hum)) + "</td></tr>";
+    html += "<tr><td>" + dl + '</td><td class="sk" data-k="' + o.key + '">' + (s ? s.ic : '<span class="none">tap 点击</span>') + '</td><td class="sk" data-kind="wind" data-k="' + o.key + '">' + (w ? w.ic : '<span class="none">tap 点击</span>') + "</td>" +
+      dcols.map(function (c) { var v = c.f(o); return "<td>" + (v == null ? "–" : Math.round(v)) + "</td>"; }).join("") + "</tr>";
   });
   out.innerHTML = html + "</table>";
   var cells = out.querySelectorAll("td.sk");
   for (var i = 0; i < cells.length; i++) cells[i].onclick = function () { openPop(this.getAttribute("data-kind") || "sky", this.getAttribute("data-k")); };
-  note.textContent = "Temperatures are for the whole day. Humidity is the average during school hours (8:00–15:00). Tap a sky or wind box to change it. 气温是全天的；湿度是上课时间的平均值。";
+  var notes = [];
+  if (sensorOn("t")) notes.push("Temperatures are for the whole day. 气温是全天的。");
+  if (sensorOn("h") || sensorOn("p")) notes.push((sensorOn("h") && sensorOn("p") ? "Humidity and air pressure are" : sensorOn("h") ? "Humidity is" : "Air pressure is") + " the average during school hours (8:00–15:00). 上课时间的平均值。");
+  if (sensorOn("u") || sensorOn("l")) notes.push("UV and light are the highest reading of the day. 紫外线和光照是当天的最高读数。");
+  notes.push("Tap a sky or wind box to change it.");
+  note.textContent = notes.join(" ");
 }
 
 // ---------- bar graph ----------
+var GRAPH = {
+  high:  { f: function (o) { return o.hi; },   title: "Highest temperature each day 每天的最高气温", y: "Temperature (°C) 气温" },
+  low:   { f: function (o) { return o.lo; },   title: "Lowest temperature each day 每天的最低气温",  y: "Temperature (°C) 气温" },
+  hum:   { f: function (o) { return o.hum; },  title: "Humidity each day 每天的湿度",               y: "Humidity (%) 湿度" },
+  pres:  { f: function (o) { return o.pres; }, title: "Air pressure each day 每天的气压",           y: "Air pressure (hPa) 气压" },
+  uv:    { f: function (o) { return o.uv; },   title: "Highest UV each day 每天的最高紫外线",        y: "UV index 紫外线指数" },
+  light: { f: function (o) { return o.lmax; }, title: "Brightest light each day 每天最亮的光照",     y: "Light 光照" }
+};
 function renderGraph() {
+  applySensorsToControls();
   var measure = opts.gMeasure, scale = +opts.gScale, mode = opts.gBars;
   $("gCountCtl").style.display = "";
   var bars = [], yLabel = "", title = "", xLabel = "Day 日期";
@@ -553,19 +703,29 @@ function renderGraph() {
     title = ob.en + " in the last " + days.length + " school days 最近" + days.length + "个上学日的" + ob.zh;
     yLabel = "Number of days 天数"; xLabel = ob.en + " " + ob.zh;
   } else {
+    var gm = GRAPH[measure] || GRAPH.high;
     days.forEach(function (o) {
-      var v = measure === "high" ? o.hi : measure === "low" ? o.lo : o.hum;
+      var v = gm.f(o);
       bars.push({ label: shortDate(o.key), sub: DOW[o.dow].split(" ")[0], value: v == null ? null : Math.round(v) });
     });
-    title = (measure === "high" ? "Highest temperature each day 每天的最高气温" : measure === "low" ? "Lowest temperature each day 每天的最低气温" : "Humidity each day 每天的湿度");
-    yLabel = measure === "hum" ? "Humidity (%) 湿度" : "Temperature (°C) 气温";
+    title = gm.title; yLabel = gm.y;
   }
+  var isPres = measure === "pres";
   if (!bars.length) { $("graphOut").innerHTML = '<div class="empty">No readings yet. 还没有读数。</div>'; $("graphNote").textContent = ""; return; }
 
   var vals = bars.map(function (b) { return b.value; }).filter(function (v) { return v != null; });
-  var vmax = Math.max.apply(null, vals.concat([0])), vmin = Math.min.apply(null, vals.concat([0]));
-  var top = Math.ceil(vmax / scale) * scale; if (top === vmax) top += scale; if (top <= 0) top = scale;
+  // Air pressure only changes a little, so its graph starts just below the lowest bar, not at 0.
+  var base = isPres && vals.length ? Math.min.apply(null, vals) : 0;
+  var vmax = Math.max.apply(null, vals.concat([base])), vmin = Math.min.apply(null, vals.concat([base]));
+  // Big numbers (like light) get bigger scale choices: 10, 20, 50, 100 ...
+  var mult = 1;
+  while ((vmax - vmin) / (10 * mult) > 25) mult *= 10;
+  scale *= mult;
+  var sb = $("gScale").querySelectorAll("button");
+  for (var q = 0; q < sb.length; q++) sb[q].textContent = +sb[q].getAttribute("data-v") * mult;
+  var top = Math.ceil(vmax / scale) * scale; if (top === vmax) top += scale; if (top <= 0 && !isPres) top = scale;
   var bottom = Math.floor(vmin / scale) * scale;
+  if (isPres && vals.length) { bottom = Math.floor(vmin / scale) * scale - scale; base = bottom; }
   var steps = (top - bottom) / scale;
   var tooMany = steps > 30;
 
@@ -578,7 +738,7 @@ function renderGraph() {
   var labelEvery = tooMany ? Math.ceil(steps / 15) : 1;
   for (var k = 0; k <= steps; k++) {
     var v = bottom + k * scale, yy = y(v);
-    s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + (v === 0 ? "#1d1d1f" : "#c9ccd4") + '" stroke-width="' + (v === 0 ? 3 : 1.5) + '"/>';
+    s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + (v === base ? "#1d1d1f" : "#c9ccd4") + '" stroke-width="' + (v === base ? 3 : 1.5) + '"/>';
     if (k % labelEvery === 0) s += '<text x="' + (L - 14) + '" y="' + (yy + 9) + '" text-anchor="end" font-size="26" fill="#1d1d1f">' + v + '</text>';
   }
   s += '<line x1="' + L + '" x2="' + L + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#1d1d1f" stroke-width="3"/>';
@@ -588,7 +748,7 @@ function renderGraph() {
   bars.forEach(function (b, i) {
     var cx = L + slotW * (i + 0.5);
     if (b.value != null && mode !== "blank") {
-      var y0 = y(0), y1 = y(b.value);
+      var y0 = y(base), y1 = y(b.value);
       s += '<rect x="' + (cx - bw / 2) + '" y="' + Math.min(y0, y1) + '" width="' + bw + '" height="' + Math.abs(y1 - y0) + '" fill="#1f5fae" rx="4"/>';
       if (mode === "nums") s += '<text x="' + cx + '" y="' + (b.value >= 0 ? y1 - 12 : y1 + 34) + '" text-anchor="middle" font-size="28" font-weight="700" fill="#1f5fae">' + b.value + '</text>';
     }
@@ -604,6 +764,7 @@ function renderGraph() {
     var list = bars.map(function (b) { return (isObs ? b.sub : b.label) + " = " + (b.value == null ? "–" : b.value); }).join(" · ");
     note = "Draw the bars with the pen tool. Data 数据: " + list + ".  " + note;
   }
+  if (isPres && vals.length) note += "  This graph starts at " + base + ", not 0, because air pressure only changes a little. 这个图从 " + base + " 开始，不是从 0 开始。";
   if (tooMany) note += "  That is a lot of lines. Try a bigger scale. 格子太多了，试试更大的刻度。";
   if (isObs && !vals.some(function (v) { return v > 0; })) note = "No " + OBS[measure].en.toLowerCase() + " choices yet. Pick it on the Now page each day. 每天在“现在”页选择" + OBS[measure].zh + "。";
   $("graphNote").textContent = note;

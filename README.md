@@ -3,9 +3,15 @@
 A classroom weather station for Grade 3 science (NGSS 3-ESS2-1: *represent data in tables and graphical displays to describe typical weather conditions*).
 
 - A **micro:bit V2** sits on the **DFRobot Micro:Environment Science V3.0 board** by a window or outside.
-- Every 10 seconds it sends temperature, humidity, air pressure, UV and light over **Bluetooth**.
-- The **Weather Station app** on the classroom MAXHUB listens in the background and saves one reading every 10 minutes.
-- No Wi-Fi, no cables and nothing to move. After setup, teachers just open the app.
+- Every 10 seconds it broadcasts temperature, humidity, air pressure, UV and light by **micro:bit radio**.
+- Each classroom MAXHUB has its own **classroom micro:bit** plugged into a USB port. It hears the weather board, passes each reading to the **Weather Station app**, and repeats it by radio so it reaches classrooms further down the corridor.
+- The app listens in the background and saves one reading every 10 minutes.
+- No Wi-Fi, nothing for teachers to plug in or move. After setup, teachers just open the app.
+
+```
+weather board ))) classroom micro:bit ─USB─ MAXHUB
+                        ))) repeats ))) classroom micro:bit ─USB─ MAXHUB  ...
+```
 
 The app has three pages, in English and Chinese:
 
@@ -18,46 +24,53 @@ The app has three pages, in English and Chinese:
 
 ---
 
-## 1. Set up the micro:bit (once)
+## 1. The weather board micro:bit (once)
 
 1. Go to **makecode.microbit.org** → **New Project**.
 2. Switch to **JavaScript** at the top and replace everything with the contents of [`microbit/main.ts`](microbit/main.ts).
-3. **Extensions** → add **bluetooth**. If it asks to remove **radio**, say yes.
-4. Gear icon → **Project Settings** → choose **No Pairing Required** → Save.
-5. **Download** and copy the file to the micro:bit V2.
-6. Plug the micro:bit into the weather board. It shows **✗** for 3 seconds, then its lights turn off to save battery. Press **button A** any time to check: **✓** = connected to the app, **✗** = waiting.
+3. Don't add any extensions (radio is built in). If the project already has **bluetooth**, remove it.
+4. **Download** and copy the file to the micro:bit V2, and plug it into the weather board.
+5. Press **button A**: **✓** = the sensors are working and it is broadcasting, **✗** = no sensor readings (check it is pushed fully into the board).
 
-> Don't add the DFRobot "Environment Science" extension. It needs radio, which can't run alongside Bluetooth. The program reads the board's sensors directly.
+## 2. A classroom micro:bit for each MAXHUB (once)
 
-## 2. Install the app on the MAXHUB (once)
+1. In MakeCode make a second project, switch to **JavaScript**, and paste [`microbit/classroom.ts`](microbit/classroom.ts). No extensions.
+2. Download it to one micro:bit per classroom (V1 or V2 both work).
+3. Plug each one into a USB port **on the MAXHUB's Android side** with a USB cable. The panel powers it. Leave it there for good, ideally where teachers won't knock it.
+4. Its middle light blinks about every 10 seconds when it hears the weather board.
+   - **Button A**: ✓ = heard the weather board in the last minute, ✗ = not hearing it.
+   - **Button B**: signal strength of the last reading (about −40 is strong, −90 is very weak).
 
-1. On the MAXHUB, open Chrome and go to
+**Repeaters:** every classroom micro:bit also repeats each reading once, so the signal hops room to room down the corridor (up to 4 hops). If a room still can't hear it (button A shows ✗), put one more micro:bit running the same `classroom.ts` program on a USB wall plug in the corridor between that room and the others. A repeater on a wall plug keeps working even when a panel is switched off.
+
+## 3. Install the app on each MAXHUB (once)
+
+1. On the MAXHUB, download
    **https://github.com/tspraul/weather-station/releases/latest/download/weather-station.apk**
-2. Open the downloaded file and tap **Install**. If asked, allow installing from Chrome.
-3. Open **Weather Station** and tap **Allow** for Bluetooth (and notifications, if asked).
-4. **First test:** hold the board near the panel. Within a minute the status turns green (**Connected 已连接**) and pressing button A on the micro:bit shows ✓.
-5. Move the board to its window or outside spot and check the status stays green.
+2. Open the downloaded file and tap **Install**.
+3. Plug in the classroom micro:bit. Android asks whether to open **Weather Station**: tick **Always** / **Use by default** and tap **OK**. (Ticking it means the app is allowed to use the micro:bit from then on and opens on its own when the panel starts.)
+4. Open **Weather Station**. Within about 10 seconds the status turns green (**Connected 已连接**).
 
-After that the app remembers this micro:bit, keeps listening in the background and starts again on its own when the panel is switched on.
+**Updating:** download the same link again and install. Saved readings and settings are kept.
 
-**Updating:** download the same link again and install. Saved readings are kept.
+**Which readings to show:** tap **Sensors 传感器** at the bottom of the app and switch temperature, humidity, air pressure, UV and light on or off. Turned-off readings disappear from the Now page, the tables and the graph choices, but are still saved. Each panel keeps its own choice. Air pressure starts off.
 
-## 3. Placing the board
+## 4. Placing the weather board
 
+- **Where:** as central along the corridor as you can, so the furthest classroom is as few rooms away as possible.
 - **Power:** a USB power bank into the micro:bit, or the board's battery input. A 10,000 mAh bank lasts several days. A USB wall plug by the window is best.
 - **Shade:** keep it out of direct sun, or the temperature reads high. A vented box or a plastic plant-pot "hat" works.
 - **Rain:** outside, keep it under an overhang or in a vented box with the openings facing down.
-- **Distance:** Bluetooth reaches roughly 10 m indoors; walls and metal window frames shorten that. If the status keeps saying "Reconnecting", move the board closer.
 
 ## Troubleshooting
 
 | What you see | Try this |
 |---|---|
-| *Looking for the board…* | Check the micro:bit has power (press button A: it should show ✗ or ✓). Make sure it is running the weather program (step 1). |
-| *Bluetooth is off* | Tap **Turn on Bluetooth** on the Now page. |
-| *Needs Bluetooth permission* | Tap **Allow Bluetooth**, or Android Settings → Apps → Weather Station → Permissions. |
-| On older Android, still searching | Turn on **Location** in Android settings. Android 11 and older needs it for Bluetooth searching. |
-| Wrong micro:bit connected | Tap **Use a different micro:bit** at the bottom of the app. |
+| *Allow the micro:bit* | Tap **OK** on the pop-up and tick **Always**. No pop-up? Unplug the classroom micro:bit and plug it in again. |
+| *Can't hear the weather board* | Press button A on the classroom micro:bit. ✗ = it can't hear the board: check the weather board has power (its button A should show ✓), then add a repeater micro:bit in the corridor. |
+| *Listening…* for more than a minute | Same as above. |
+| *micro:bit problem* | Unplug the classroom micro:bit and plug it in again. |
+| Status stays *Looking for the board…* | No micro:bit is plugged in, so the app is trying the old Bluetooth way. Plug in the classroom micro:bit. Some MAXHUB USB ports belong to the built-in PC (OPS); try another port. |
 | Temperature too high in the afternoon | The board is in the sun. Move it to shade. |
 
 ## How it works (for whoever maintains it)
@@ -65,7 +78,8 @@ After that the app remembers this micro:bit, keeps listening in the background a
 - The map (`app/src/main/assets/worldmap.js`) is coastlines only, from Natural Earth (public domain), with no country borders.
 - Climate averages live in `app/src/main/assets/climate.js`: the curated cities in `tools/cities.csv` plus every capital and city over 1.5 million people that has a weather station with long-term averages (`tools/build_city_list.py`). To add a city, add a row to `tools/cities.csv`, then run the **Climate data** action on GitHub (Actions → Climate data → Run workflow). It looks up the nearest weather station's 1991–2020 averages (Meteostat) and commits the updated file.
 
-- `microbit/main.ts` reads the board over I2C (write `8` to `0x10`, read 22 bytes, same as DFRobot's extension) and sends `T:23.5,H:48.2,P:101.3,U:0.12,L:530` over the Bluetooth UART service.
-- `app/` is a small Android app (Java, no libraries). `WeatherService` finds the micro:bit, connects and reconnects, and passes lines to `WeatherStore`, which saves `log.csv` every 10 minutes. The screens are one web page (`app/src/main/assets/index.html`) talking to Java through `window.Weather`.
+- `microbit/main.ts` reads the board over I2C (write `8` to `0x10`, read 22 bytes, same as DFRobot's extension) and broadcasts a 13-byte radio packet on group 73: magic `0x57`, sequence number, hops left, then temperature ×10, humidity ×10, pressure in 0.1 hPa, UV ×100 and light (16-bit little-endian).
+- `microbit/classroom.ts` drops packets it has already seen (same sequence number), writes `T:23.5,H:48.2,P:101.32,U:0.12,L:530` to USB serial (115200 baud), and repeats the packet with one fewer hop after a random 20–250 ms wait.
+- `app/` is a small Android app (Java, no libraries). `WeatherService` reads the USB micro:bit (`UsbLink`, plain Android USB host API talking CDC serial) and passes lines to `WeatherStore`, which saves `log.csv` every 10 minutes. If no micro:bit is on USB it falls back to the old Bluetooth connection (an older `main.ts` that used the bluetooth extension), so either weather-board program works. The screens are one web page (`app/src/main/assets/index.html`) talking to Java through `window.Weather`.
 - Opening `index.html` in a normal browser shows practice data, so you can work on the screens without a panel.
 - Every push to `main` builds the APK on GitHub Actions and replaces the **latest** release. The signing key (`app/weather.keystore`, password `weatherstation`) is in the repo on purpose, so updates install over the old version.
