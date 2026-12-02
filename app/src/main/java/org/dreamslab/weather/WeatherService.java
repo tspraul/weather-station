@@ -211,7 +211,7 @@ public class WeatherService extends Service {
             store.setBoardName("micro:bit on USB");
         }
         long since = usbLastData > 0 ? now - usbLastData : now - usbOpened;
-        if (usbLastData > 0 && since < 60000) store.setState("connected");
+        if (usbLastData > 0 && since < 60000) store.setState(store.boardSensorsFailing() ? "board_sensors" : "connected");
         else if (since < 60000) store.setState("listening");
         else store.setState("usb_no_signal");
         return true;
@@ -220,9 +220,15 @@ public class WeatherService extends Service {
     private void onUsbLine(String line) {
         if (!link.isOpen()) return;
         boolean wasConnected = "connected".equals(store.getState());
+        long before = store.boardHeardAt();
         if (store.addLine(line)) {
             usbLastData = System.currentTimeMillis();
             store.setState("connected");
+            updateNote();
+        } else if (store.boardHeardAt() != before) {
+            // Heard the weather board, but it had no readings to give.
+            usbLastData = System.currentTimeMillis();
+            store.setState(store.boardSensorsFailing() ? "board_sensors" : "connected");
             updateNote();
         } else if (!wasConnected) {
             updateNote();
@@ -411,6 +417,7 @@ public class WeatherService extends Service {
         }
         if ("connected".equals(s)) return "Connected to the weather board";
         if ("listening".equals(s)) return "Listening for the weather board…";
+        if ("board_sensors".equals(s)) return "Weather board is on, but its sensors give no readings";
         if ("usb_no_signal".equals(s)) return "Can't hear the weather board";
         if ("usb_permission".equals(s)) return "Open the app to allow the micro:bit";
         if ("bt_off".equals(s)) return "Bluetooth is off";

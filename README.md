@@ -28,9 +28,9 @@ The app has three pages, in English and Chinese:
 
 1. Go to **makecode.microbit.org** → **New Project**.
 2. Switch to **JavaScript** at the top and replace everything with the contents of [`microbit/main.ts`](microbit/main.ts).
-3. Don't add any extensions (radio is built in). If the project already has **bluetooth**, remove it.
-4. **Download** and copy the file to the micro:bit V2, and plug it into the weather board.
-5. Press **button A**: **✓** = the sensors are working and it is broadcasting, **✗** = no sensor readings (check it is pushed fully into the board).
+3. Don't add any extensions (radio is built in). If you reuse the old project, remove **bluetooth** and add **radio** (Extensions → search radio); MakeCode can't have both.
+4. **Download** and copy the file to the micro:bit (V1, V1.5 or V2), and plug it into the weather board.
+5. **Checking it from a distance:** every 10 seconds, as it broadcasts, the whole LED screen flashes once. A flashing **✗** instead means it is running but the sensors give no readings (check the micro:bit is pushed fully into the board). No flash for more than 10 seconds = no power. Bright sun can wash the flash out, so the surest check is the app: under **Last reading** on any classroom panel, **Weather board: working ✓** with its signal strength and how long it has been switched on. (Button A still shows ✓ / ✗ up close.)
 
 ## 2. A classroom micro:bit for each MAXHUB (once)
 

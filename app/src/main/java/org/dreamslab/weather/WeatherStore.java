@@ -36,6 +36,9 @@ public final class WeatherStore {
     // Connection status shown in the app
     private String state = "starting";
     private String boardName = "";
+    // Weather board status, sent along with readings by the classroom micro:bit
+    private long bsTime = 0;
+    private int bsOk = -1, bsUp = -1, bsHop = -1, bsRssi = 0;
 
     private WeatherStore(Context ctx) {
         logFile = new File(ctx.getFilesDir(), "log.csv");
@@ -61,6 +64,7 @@ public final class WeatherStore {
     /** Parse one line from the micro:bit, e.g. "T:23.5,H:48.2,P:101.3,U:0.12,L:530". */
     public synchronized boolean addLine(String line) {
         double nt = Double.NaN, nh = Double.NaN, np = Double.NaN, nu = Double.NaN, nl = Double.NaN;
+        double ns = Double.NaN, nup = Double.NaN, nhop = Double.NaN, nr = Double.NaN;
         for (String part : line.trim().split(",")) {
             int c = part.indexOf(':');
             if (c < 1) continue;
@@ -77,8 +81,19 @@ public final class WeatherStore {
                 case "P": np = v; break;
                 case "U": nu = v; break;
                 case "L": nl = v; break;
+                case "S": ns = v; break;
+                case "UP": nup = v; break;
+                case "HOP": nhop = v; break;
+                case "R": nr = v; break;
                 default: break;
             }
+        }
+        if (!Double.isNaN(ns) || !Double.isNaN(nr)) {
+            bsTime = System.currentTimeMillis();
+            bsOk = Double.isNaN(ns) ? -1 : (int) ns;
+            bsUp = Double.isNaN(nup) ? -1 : (int) nup;
+            bsHop = Double.isNaN(nhop) ? -1 : (int) nhop;
+            bsRssi = Double.isNaN(nr) ? 0 : (int) nr;
         }
         if (Double.isNaN(nt) || Double.isNaN(nh)) return false;
         // A board that is not sending real readings gives all zeros.
@@ -110,6 +125,14 @@ public final class WeatherStore {
 
     public synchronized void setState(String s) { state = s; }
     public synchronized String getState() { return state; }
+    /** When the classroom micro:bit last passed on any message from the weather board. */
+    public synchronized long boardHeardAt() { return bsTime; }
+
+    /** True if the weather board's latest status says its sensors give no readings. */
+    public synchronized boolean boardSensorsFailing() {
+        return bsTime > 0 && System.currentTimeMillis() - bsTime < 60000 && bsOk == 0;
+    }
+
     public synchronized void setBoardName(String n) { boardName = n == null ? "" : n; }
     public synchronized long getLatestTime() { return latestTime; }
     public synchronized double getTemp() { return t; }
@@ -122,6 +145,15 @@ public final class WeatherStore {
             o.put("savedBoard", getSavedBoard() != null);
             o.put("time", latestTime);
             o.put("now", System.currentTimeMillis());
+            if (bsTime > 0) {
+                JSONObject b = new JSONObject();
+                b.put("time", bsTime);
+                b.put("ok", bsOk);
+                b.put("up", bsUp);
+                b.put("hop", bsHop);
+                b.put("rssi", bsRssi);
+                o.put("bs", b);
+            }
             if (latestTime > 0) {
                 o.put("t", t);
                 o.put("h", h);

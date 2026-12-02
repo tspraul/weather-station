@@ -45,6 +45,9 @@ main{flex:1;overflow:auto;padding:28px 32px 40px}
 .card.hum{background:var(--blue-soft);border-color:#bcd3f1}
 .card.hum .val{color:var(--blue)}
 .updated{margin-top:18px;font-size:20px;color:var(--muted)}
+.boardinfo{margin-top:6px;font-size:18px;color:var(--muted)}
+.boardinfo b.ok{color:#1e8e3e}
+.boardinfo b.bad{color:#c5221f}
 .help{margin-top:22px;background:var(--amber-soft);border:2px solid #f0d58f;border-radius:18px;padding:18px 24px;font-size:21px;display:none}
 .help b{display:block;font-size:24px;margin-bottom:6px}
 .help .btns{margin-top:12px;display:flex;gap:12px;flex-wrap:wrap}
@@ -162,6 +165,7 @@ footer a{color:#8a8a95}
     </div>
     <div class="empty" id="noSensors" style="display:none">All the sensor readings are turned off. Tap <b>Sensors 传感器</b> at the bottom to turn some on. 所有传感器读数都已关闭。</div>
     <div class="updated" id="updated"></div>
+    <div class="boardinfo" id="boardInfo"></div>
 
     <div class="help" id="help">
       <b id="helpTitle"></b>
@@ -475,7 +479,8 @@ var STATES = {
   listening:     ["wait", "Listening… 正在接收"],
   usb_no_signal: ["wait", "Can't hear the weather board 收不到信号"],
   usb_permission:["wait", "Allow the micro:bit 允许使用 micro:bit"],
-  usb_error:     ["wait", "micro:bit problem micro:bit 出错"]
+  usb_error:     ["wait", "micro:bit problem micro:bit 出错"],
+  board_sensors: ["wait", "Board sensors not working 传感器没有读数"]
 };
 function fmt1(v) { return v == null ? "--" : (Math.round(v * 10) / 10).toFixed(1); }
 function ago(ms) {
@@ -515,6 +520,23 @@ function layoutCards() {
     if (n % 2 === 1) others[0].style.gridColumn = "span 2";
   }
 }
+// One line about the weather board itself, so you can check it from any classroom.
+function boardInfo(s) {
+  var b = s.bs;
+  if (!b) return "";
+  var heard = s.now - b.time, parts = [];
+  if (heard > 60000) return "Weather board 气象板: <b class=\"bad\">not heard for " + ago(heard).replace(" ago", "") + "</b>";
+  if (b.ok === 1) parts.push('<b class="ok">working ✓ 正常</b>');
+  else if (b.ok === 0) parts.push('<b class="bad">sensors not reading ✗ 传感器无读数</b>');
+  else parts.push('<b class="ok">heard ✓</b>');
+  if (b.rssi) parts.push("signal 信号 " + (b.rssi > -70 ? "strong 强" : b.rssi > -85 ? "OK 中" : "weak 弱") + " (" + b.rssi + ")");
+  if (b.hop > 0) parts.push("passed on by " + b.hop + " other classroom" + (b.hop > 1 ? "s" : "") + " 经过 " + b.hop + " 个教室转发");
+  if (b.up >= 0) {
+    var up = b.up < 60 ? b.up + " min" : b.up < 2880 ? Math.floor(b.up / 60) + " h " + (b.up % 60) + " min" : Math.floor(b.up / 1440) + " days";
+    parts.push("on for 已运行 " + up);
+  }
+  return "Weather board 气象板: " + parts.join("  ·  ");
+}
 function renderNow() {
   var s = parse(Weather.status(), {});
   var st = STATES[s.state] || STATES.starting;
@@ -532,10 +554,15 @@ function renderNow() {
   layoutCards();
   $("updated").textContent = s.time ? "Last reading 最新读数: " + ago(s.now - s.time) + (fresh ? "" : "  ·  old reading 旧读数") : "No readings yet 还没有读数";
 
+  $("boardInfo").innerHTML = boardInfo(s);
+
   var help = $("help"), btns = $("helpBtns");
   btns.innerHTML = "";
   var title = "", text = "";
-  if (s.state === "usb_permission") {
+  if (s.state === "board_sensors") {
+    title = "The weather board is on, but its sensors give no readings 气象板开着，但传感器没有读数";
+    text = "The micro:bit is running and broadcasting, but it can't read the sensor board. Check it is pushed all the way into the weather board's slot, then switch it off and on again.";
+  } else if (s.state === "usb_permission") {
     title = "Allow the plugged-in micro:bit 允许使用插入的 micro:bit";
     text = "Tap OK on the pop-up, and tick \u201cAlways\u201d or \u201cUse by default\u201d so it won't ask again. No pop-up? Unplug the micro:bit and plug it in again.";
   } else if (s.state === "usb_error") {

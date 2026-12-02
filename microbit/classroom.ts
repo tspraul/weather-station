@@ -48,9 +48,24 @@ radio.onReceivedBuffer(function (b) {
     let u100 = b.getNumber(NumberFormat.UInt16LE, 9)
     let light = b.getNumber(NumberFormat.UInt16LE, 11)
 
+    // Weather board status (newer weather-board program only): sensors OK,
+    // minutes switched on, how many classrooms it was passed through, signal.
+    let status = ",R:" + lastSignal
+    let sensorsOk = true
+    if (b.length >= 17) {
+        sensorsOk = b[13] == 1
+        status = ",S:" + b[13] + ",UP:" + b.getNumber(NumberFormat.UInt16LE, 14) +
+            ",HOP:" + (b[16] - b[2]) + status
+    }
+
     // Same line the app has always read. Pressure stays in kPa (1013.2 hPa = 101.32 kPa).
-    serial.writeLine("T:" + dec(t10, 1) + ",H:" + dec(h10, 1) + ",P:" + dec(p10, 2) +
-        ",U:" + dec(u100, 2) + ",L:" + light)
+    // If the sensors failed, send only the status so the app doesn't save zeros.
+    if (sensorsOk) {
+        serial.writeLine("T:" + dec(t10, 1) + ",H:" + dec(h10, 1) + ",P:" + dec(p10, 2) +
+            ",U:" + dec(u100, 2) + ",L:" + light + status)
+    } else {
+        serial.writeLine(status.substr(1))
+    }
 
     led.plot(2, 2)
 
