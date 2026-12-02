@@ -230,6 +230,18 @@ public final class WeatherStore {
         } catch (Exception ignored) { }
     }
 
+    /**
+     * Deletes every saved reading and the sky/wind choices. Keeps settings
+     * (sensor switches, chosen cities) and which micro:bit to use.
+     */
+    public synchronized void clearAll() {
+        if (logFile.exists()) logFile.delete();
+        prefs.edit().remove("sky").remove("wind").apply();
+        t = h = p = u = l = Double.NaN;
+        latestTime = 0;
+        lastLoggedSlot = -1;
+    }
+
     // ----- Small settings for the page (chosen cities, home city) -----
 
     public String getPref(String key) { return prefs.getString("pref_" + key, ""); }

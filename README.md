@@ -53,6 +53,8 @@ The app has three pages, in English and Chinese:
 
 **Updating:** download the same link again and install. Saved readings and settings are kept.
 
+**Clearing the data:** tap **Clear data 清除数据** at the bottom of the app. A pop-up explains what will be deleted (all readings and sky/wind choices on that panel; settings are kept), and you have to press and hold the red button for 3 seconds, so a quick tap by a student can't wipe it.
+
 **Which readings to show:** tap **Sensors 传感器** at the bottom of the app and switch temperature, humidity, air pressure, UV and light on or off. Turned-off readings disappear from the Now page, the tables and the graph choices, but are still saved. Each panel keeps its own choice. Air pressure starts off.
 
 ## 4. Placing the weather board

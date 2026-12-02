@@ -106,6 +106,9 @@ svg text{font-family:inherit}
 /* Sky chooser pop-up */
 .veil{position:fixed;inset:0;background:rgba(20,20,30,.45);display:none;align-items:center;justify-content:center;z-index:5}
 .veil.on{display:flex}
+.btn.danger{position:relative;overflow:hidden;background:#fff;border-color:#c5221f;color:#c5221f;user-select:none;-webkit-user-select:none;touch-action:none}
+.btn.danger .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#c5221f;opacity:.25}
+.btn.danger span{position:relative}
 .pop{background:var(--card);border-radius:24px;padding:26px 30px;max-width:90%}
 .pop h2{margin:0 0 16px;font-size:28px}
 
@@ -283,7 +286,7 @@ footer a{color:#8a8a95}
     <div class="note" id="climateNote"></div>
   </section>
 </main>
-<footer><span id="ver"></span><a href="#" id="sensorsLink">Sensors 传感器</a><a href="#" id="forget">Use a different micro:bit</a></footer>
+<footer><span id="ver"></span><a href="#" id="sensorsLink">Sensors 传感器</a><a href="#" id="resetLink">Clear data 清除数据</a><a href="#" id="forget">Use a different micro:bit</a></footer>
 </div>
 
 <div class="veil" id="veil">
@@ -303,6 +306,23 @@ footer a{color:#8a8a95}
     <div class="toggles" id="sensorToggles"></div>
     <div class="note" style="margin:6px 0 14px">Turned-off readings are hidden on every page but still saved. 关闭的读数会隐藏，但仍会保存。<br>Each panel keeps its own choice. 每个屏幕各自保存。</div>
     <button class="btn primary" id="sensorDone">Done 完成</button>
+  </div>
+</div>
+
+<div class="veil" id="resetVeil">
+  <div class="pop" style="max-width:820px">
+    <h2>Delete all saved weather data? <span class="zh">删除所有保存的天气数据？</span></h2>
+    <div style="font-size:21px;line-height:1.5;margin:10px 0 6px">
+      This deletes <b>every reading</b> on this panel<span id="resetCount"></span>, and all the <b>sky and wind</b> choices. It can't be undone.<br>
+      <span class="zh">这会删除本屏幕上的所有读数和天空、风的记录，无法恢复。</span><br>
+      Kept: sensor switches and other settings. Other classrooms' panels are not affected.<br>
+      <span class="zh">保留：传感器开关和其他设置。其他教室不受影响。</span>
+    </div>
+    <div class="note" style="margin:8px 0 16px"><b>Press and hold</b> the red button for 3 seconds to delete. 按住红色按钮 3 秒删除。</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <button class="btn primary" id="resetCancel">Cancel 取消</button>
+      <button class="btn danger" id="resetHold"><div class="fill" id="resetFill"></div><span>Hold to delete 按住删除</span></button>
+    </div>
   </div>
 </div>
 
@@ -336,6 +356,7 @@ if (!window.Weather) {
       setSky: function (d, s) { if (s) sky[d] = s; else delete sky[d]; },
       csv: function () { return ""; }, version: function () { return "demo"; },
       getPref: function (k) { return prefs[k] || ""; }, setPref: function (k, v) { prefs[k] = v; },
+      clearData: function () { rows = []; sky = {}; wind = {}; last = [0]; },
       forgetBoard: function () {}, fixPermissions: function () {}, turnOnBluetooth: function () {}
     };
   })();
@@ -461,6 +482,42 @@ $("popClose").onclick = function () { $("veil").classList.remove("on"); };
 $("popClear").onclick = function () { OBS[popKind].save(popDate, ""); $("veil").classList.remove("on"); render(); };
 $("sensorsLink").onclick = function (e) { e.preventDefault(); renderSensorToggles(); $("sensorVeil").classList.add("on"); };
 $("sensorDone").onclick = function () { $("sensorVeil").classList.remove("on"); render(); };
+// ---------- Clear data: a pop-up, then press and hold for 3 seconds ----------
+(function () {
+  var timer = null, started = 0, HOLD = 3000;
+  function stop() { if (timer) { clearInterval(timer); timer = null; } $("resetFill").style.width = "0"; }
+  function close() { stop(); $("resetVeil").classList.remove("on"); }
+  function start(e) {
+    if (e) e.preventDefault();
+    stop(); started = Date.now();
+    timer = setInterval(function () {
+      var f = Math.min(1, (Date.now() - started) / HOLD);
+      $("resetFill").style.width = (f * 100) + "%";
+      if (f >= 1) {
+        stop();
+        if (Weather.clearData) Weather.clearData();
+        close();
+        render();
+        $("updated").textContent = "All data deleted. 数据已全部删除。";
+      }
+    }, 50);
+  }
+  $("resetLink").onclick = function (e) {
+    e.preventDefault();
+    var rows = parse(Weather.log(3650), []);
+    var days = {};
+    rows.forEach(function (r) { days[ymd(new Date(r[0]))] = 1; });
+    var n = Object.keys(days).length;
+    $("resetCount").textContent = n ? " (" + n + " day" + (n > 1 ? "s" : "") + " " + n + " 天)" : "";
+    $("resetVeil").classList.add("on");
+  };
+  $("resetCancel").onclick = close;
+  var b = $("resetHold");
+  b.addEventListener("pointerdown", start);
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { b.addEventListener(ev, stop); });
+  b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+})();
+
 $("forget").onclick = function (e) {
   e.preventDefault();
   if (confirm("Forget this micro:bit and look for a new one?")) Weather.forgetBoard();

@@ -108,6 +108,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return BuildConfigInfo.version(ctx); }
 
         @JavascriptInterface public void forgetBoard() { WeatherService.forget(ctx); }
+        @JavascriptInterface public void clearData() { WeatherStore.get(ctx).clearAll(); }
 
         @JavascriptInterface public void fixPermissions() {
             runOnUiThread(new Runnable() { @Override public void run() { askPermissions(); } });
