@@ -35,5 +35,5 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk weather-station.apk
           gh release delete latest --cleanup-tag -y || true
           gh release create latest weather-station.apk \
-            --title "Weather Station 1.0.${{ github.run_number }}" \
+            --title "Weather Station 1.1.${{ github.run_number }}" \
             --notes "Download weather-station.apk on the MAXHUB and open it to install or update."
