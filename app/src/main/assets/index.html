@@ -112,8 +112,21 @@ svg text{font-family:inherit}
 .pop{background:var(--card);border-radius:24px;padding:26px 30px;max-width:90%}
 .pop h2{margin:0 0 16px;font-size:28px}
 
-footer{padding:6px 32px;font-size:16px;color:#8a8a95;display:flex;gap:18px}
-footer a{color:#8a8a95}
+.gear{flex:none;border:2px solid var(--line);background:var(--card);border-radius:50%;width:56px;height:56px;padding:0;font-size:30px;line-height:52px;text-align:center}
+.tab{white-space:nowrap}
+@media (max-width:1500px){
+  header{gap:14px;padding:14px 20px}
+  header h1{font-size:24px}
+  .tabs{gap:6px;margin-left:0}
+  .tab{padding:8px 16px;font-size:20px}
+  .status{padding:6px 12px;font-size:17px}
+}
+.menu{display:flex;flex-direction:column;gap:14px;margin:10px 0 18px;min-width:560px}
+.menu button{display:flex;align-items:center;gap:18px;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:18px;padding:18px 22px;font-size:24px;font-weight:600}
+.menu button .ic{font-size:32px;width:40px;text-align:center}
+.menu button small{display:block;font-size:17px;font-weight:500;color:var(--muted);margin-top:2px}
+.menu button.red{color:#c5221f;border-color:#f0b4b0}
+.ver{font-size:16px;color:var(--muted);margin-top:14px}
 .toggles{display:flex;flex-direction:column;gap:12px;margin:6px 0 4px}
 .toggle{display:flex;align-items:center;gap:16px;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:12px 18px;font-size:23px;font-weight:600;text-align:left;min-width:420px}
 .toggle .sw{width:62px;height:34px;border-radius:999px;background:#c9ccd4;position:relative;flex:none;transition:background .15s}
@@ -134,6 +147,7 @@ footer a{color:#8a8a95}
     <button class="tab" data-page="climate">Climate<span>气候</span></button>
   </nav>
   <div id="status" class="status wait"><span class="dot"></span><span id="statusText">Starting…</span></div>
+  <button class="gear" id="settingsBtn" title="Settings 设置">⚙</button>
 </header>
 
 <main>
@@ -166,7 +180,7 @@ footer a{color:#8a8a95}
         <div class="hint" id="vLh">Brightness 亮度</div>
       </div>
     </div>
-    <div class="empty" id="noSensors" style="display:none">All the sensor readings are turned off. Tap <b>Sensors 传感器</b> at the bottom to turn some on. 所有传感器读数都已关闭。</div>
+    <div class="empty" id="noSensors" style="display:none">All the sensor readings are turned off. Tap <b>⚙</b> (top right) → <b>Sensors 传感器</b> to turn some on. 所有传感器读数都已关闭。</div>
     <div class="updated" id="updated"></div>
     <div class="boardinfo" id="boardInfo"></div>
 
@@ -286,7 +300,7 @@ footer a{color:#8a8a95}
     <div class="note" id="climateNote"></div>
   </section>
 </main>
-<footer><span id="ver"></span><a href="#" id="sensorsLink">Sensors 传感器</a><a href="#" id="resetLink">Clear data 清除数据</a><a href="#" id="forget">Use a different micro:bit</a></footer>
+
 </div>
 
 <div class="veil" id="veil">
@@ -306,6 +320,19 @@ footer a{color:#8a8a95}
     <div class="toggles" id="sensorToggles"></div>
     <div class="note" style="margin:6px 0 14px">Turned-off readings are hidden on every page but still saved. 关闭的读数会隐藏，但仍会保存。<br>Each panel keeps its own choice. 每个屏幕各自保存。</div>
     <button class="btn primary" id="sensorDone">Done 完成</button>
+  </div>
+</div>
+
+<div class="veil" id="settingsVeil">
+  <div class="pop">
+    <h2>Settings <span class="zh">设置</span></h2>
+    <div class="menu">
+      <button id="sensorsLink"><span class="ic">📡</span><span>Sensors <span class="zh">传感器</span><small>Choose which readings to show 选择显示哪些读数</small></span></button>
+      <button id="forget"><span class="ic">🔌</span><span>Use a different micro:bit <span class="zh">换一个 micro:bit</span><small>Only for the old Bluetooth setup 仅用于旧的蓝牙方式</small></span></button>
+      <button id="resetLink" class="red"><span class="ic">🗑️</span><span>Clear data <span class="zh">清除数据</span><small>Delete all saved readings on this panel 删除本屏幕的所有读数</small></span></button>
+    </div>
+    <button class="btn primary" id="settingsClose">Close 关闭</button>
+    <div class="ver" id="ver"></div>
   </div>
 </div>
 
@@ -480,7 +507,10 @@ function openPop(kind, key) {
 }
 $("popClose").onclick = function () { $("veil").classList.remove("on"); };
 $("popClear").onclick = function () { OBS[popKind].save(popDate, ""); $("veil").classList.remove("on"); render(); };
-$("sensorsLink").onclick = function (e) { e.preventDefault(); renderSensorToggles(); $("sensorVeil").classList.add("on"); };
+function closeSettings() { $("settingsVeil").classList.remove("on"); }
+$("settingsBtn").onclick = function () { $("settingsVeil").classList.add("on"); };
+$("settingsClose").onclick = closeSettings;
+$("sensorsLink").onclick = function (e) { e.preventDefault(); closeSettings(); renderSensorToggles(); $("sensorVeil").classList.add("on"); };
 $("sensorDone").onclick = function () { $("sensorVeil").classList.remove("on"); render(); };
 // ---------- Clear data: a pop-up, then press and hold for 3 seconds ----------
 (function () {
@@ -504,6 +534,7 @@ $("sensorDone").onclick = function () { $("sensorVeil").classList.remove("on"); 
   }
   $("resetLink").onclick = function (e) {
     e.preventDefault();
+    closeSettings();
     var rows = parse(Weather.log(3650), []);
     var days = {};
     rows.forEach(function (r) { days[ymd(new Date(r[0]))] = 1; });
@@ -513,13 +544,17 @@ $("sensorDone").onclick = function () { $("sensorVeil").classList.remove("on"); 
   };
   $("resetCancel").onclick = close;
   var b = $("resetHold");
-  b.addEventListener("pointerdown", start);
-  ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { b.addEventListener(ev, stop); });
+  // Pointer events where the WebView has them; touch and mouse otherwise.
+  var downs = window.PointerEvent ? ["pointerdown"] : ["touchstart", "mousedown"];
+  var ups = window.PointerEvent ? ["pointerup", "pointerleave", "pointercancel"] : ["touchend", "touchcancel", "mouseup", "mouseleave"];
+  downs.forEach(function (ev) { b.addEventListener(ev, start); });
+  ups.forEach(function (ev) { b.addEventListener(ev, stop); });
   b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 })();
 
 $("forget").onclick = function (e) {
   e.preventDefault();
+  closeSettings();
   if (confirm("Forget this micro:bit and look for a new one?")) Weather.forgetBoard();
 };
 
@@ -730,7 +765,7 @@ function renderTable() {
       seen[hr] = 1; list.push(r);
     });
     var hcols = HOUR_COLS.filter(function (c) { return sensorOn(c.s); });
-    if (!hcols.length) { out.innerHTML = '<div class="empty">All the sensor readings are turned off. Tap <b>Sensors 传感器</b> at the bottom. 所有传感器读数都已关闭。</div>'; note.textContent = ""; return; }
+    if (!hcols.length) { out.innerHTML = '<div class="empty">All the sensor readings are turned off. Tap <b>⚙</b> (top right) → <b>Sensors 传感器</b>. 所有传感器读数都已关闭。</div>'; note.textContent = ""; return; }
     if (!list.length) { out.innerHTML = '<div class="empty">No readings for this day. 这一天没有读数。</div>'; note.textContent = ""; return; }
     html = "<table><tr><th>Time<span>时间</span></th>" + hcols.map(function (c) { return "<th>" + c.th + "</th>"; }).join("") + "</tr>";
     list.forEach(function (r) {
