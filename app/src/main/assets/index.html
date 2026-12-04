@@ -104,7 +104,7 @@ h3.region{margin:14px 0 2px;font-size:20px;color:var(--muted)}
 svg text{font-family:inherit}
 
 /* Sky chooser pop-up */
-.veil{position:fixed;inset:0;background:rgba(20,20,30,.45);display:none;align-items:center;justify-content:center;z-index:5}
+.veil{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(20,20,30,.45);display:none;align-items:center;justify-content:center;z-index:5}
 .veil.on{display:flex}
 .btn.danger{position:relative;overflow:hidden;background:#fff;border-color:#c5221f;color:#c5221f;user-select:none;-webkit-user-select:none;touch-action:none}
 .btn.danger .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#c5221f;opacity:.25}
@@ -121,13 +121,15 @@ svg text{font-family:inherit}
   .tab{padding:8px 16px;font-size:20px}
   .status{padding:6px 12px;font-size:17px}
 }
-.menu{display:flex;flex-direction:column;gap:14px;margin:10px 0 18px;min-width:560px}
+.menu{display:flex;flex-direction:column;margin:10px 0 18px;min-width:560px}
+.menu button + button{margin-top:14px}
 .menu button{display:flex;align-items:center;gap:18px;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:18px;padding:18px 22px;font-size:24px;font-weight:600}
 .menu button .ic{font-size:32px;width:40px;text-align:center}
 .menu button small{display:block;font-size:17px;font-weight:500;color:var(--muted);margin-top:2px}
 .menu button.red{color:#c5221f;border-color:#f0b4b0}
 .ver{font-size:16px;color:var(--muted);margin-top:14px}
-.toggles{display:flex;flex-direction:column;gap:12px;margin:6px 0 4px}
+.toggles{display:flex;flex-direction:column;margin:6px 0 4px}
+.toggles .toggle + .toggle{margin-top:12px}
 .toggle{display:flex;align-items:center;gap:16px;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:12px 18px;font-size:23px;font-weight:600;text-align:left;min-width:420px}
 .toggle .sw{width:62px;height:34px;border-radius:999px;background:#c9ccd4;position:relative;flex:none;transition:background .15s}
 .toggle .sw:after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}
@@ -574,6 +576,7 @@ var STATES = {
   usb_error:     ["wait", "micro:bit problem micro:bit 出错"],
   board_sensors: ["wait", "Board sensors not working 传感器没有读数"]
 };
+var BLE_STATES = ["searching", "connecting", "reconnecting", "bt_off", "no_permission", "no_bluetooth"];
 function fmt1(v) { return v == null ? "--" : (Math.round(v * 10) / 10).toFixed(1); }
 function ago(ms) {
   var m = Math.round(ms / 60000);
@@ -631,7 +634,9 @@ function boardInfo(s) {
 }
 function renderNow() {
   var s = parse(Weather.status(), {});
-  var st = STATES[s.state] || STATES.starting;
+  // Bluetooth states mean no micro:bit is plugged into this panel's USB port.
+  var noUsb = BLE_STATES.indexOf(s.state) >= 0;
+  var st = noUsb ? ["wait", "Plug in the micro:bit 请插入 micro:bit"] : (STATES[s.state] || STATES.starting);
   $("status").className = "status " + st[0];
   $("statusText").textContent = st[1];
 
@@ -665,20 +670,12 @@ function renderNow() {
       title = "Can't hear the weather board 收不到气象板的信号";
       text = "Press button A on the micro:bit plugged into this panel: \u2713 means it hears the weather board. If it shows \u2717, check the weather board has power, or put a repeater micro:bit in the corridor between them.";
     }
-  } else if (s.state === "bt_off") {
-    title = "Bluetooth is off 蓝牙已关闭";
-    text = "Turn Bluetooth on so the panel can hear the weather board.";
-    addBtn("Turn on Bluetooth 打开蓝牙", function () { Weather.turnOnBluetooth(); }, true);
-  } else if (s.state === "no_permission") {
-    title = "Bluetooth permission needed 需要蓝牙权限";
-    text = "Tap the button and choose Allow.";
-    addBtn("Allow Bluetooth 允许", function () { Weather.fixPermissions(); }, true);
-  } else if (s.state !== "connected" && !s.savedBoard) {
-    title = "Looking for the weather board 正在寻找气象板";
-    text = "Plug the classroom micro:bit into this panel's USB port. (Some ports belong to the built-in PC; if nothing happens, try another port.)";
+  } else if (noUsb) {
+    title = "Plug in the classroom micro:bit 请插入教室的 micro:bit";
+    text = "This panel hears the weather board through a micro:bit plugged into its USB port (running the classroom program). Plug it in; within about 10 seconds this turns green. If nothing happens, try another USB port: some belong to the built-in PC.";
   } else if (s.state !== "connected" && s.time && s.now - s.time > 5 * 60000) {
     title = "Can't hear the weather board 收不到气象板的信号";
-    text = "Check the board's battery, or move it a little closer to the panel.";
+    text = "Press button A on the micro:bit plugged into this panel: \u2713 means it hears the weather board.";
   }
   help.style.display = title ? "block" : "none";
   $("helpTitle").textContent = title;
@@ -1142,7 +1139,7 @@ function climateChoose(out, note) {
     '<div class="panel" style="margin-top:18px"><h3 style="margin:0 0 6px;font-size:24px">Add a city 添加城市</h3>' +
     '<div style="font-size:19px;color:var(--muted);margin-bottom:10px">Tap a gray dot on the map, or search by name. 点击地图上的灰点，或者搜索。</div>' +
     '<div id="cityMap"></div>' +
-    '<input id="cityQ" type="search" placeholder="Type a city or country 输入城市或国家" value="' + citySearch.replace(/"/g, "&quot;") + '" style="font:inherit;font-size:24px;padding:12px 18px;width:min(720px,100%);border:2px solid var(--line);border-radius:14px;margin-top:14px">' +
+    '<input id="cityQ" type="search" placeholder="Type a city or country 输入城市或国家" value="' + citySearch.replace(/"/g, "&quot;") + '" style="font:inherit;font-size:24px;padding:12px 18px;width:720px;max-width:100%;border:2px solid var(--line);border-radius:14px;margin-top:14px">' +
     '<div id="cityResults"></div></div>';
   out.innerHTML = html;
   var q = $("cityQ");
@@ -1196,7 +1193,11 @@ function render() {
   else if (on === "graph") renderGraph();
   else renderClimate();
 }
-try { $("ver").textContent = "Version " + Weather.version(); } catch (e) {}
+try {
+  var cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1];
+  var av = (navigator.userAgent.match(/Android (\d+(\.\d+)?)/) || [])[1];
+  $("ver").textContent = "Version " + Weather.version() + (av ? " · Android " + av : "") + (cv ? " · WebView " + cv : "");
+} catch (e) {}
 render();
 setInterval(function () {
   if (document.querySelector(".page.on").id === "now") renderNow();
