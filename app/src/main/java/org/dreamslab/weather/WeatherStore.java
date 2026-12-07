@@ -98,6 +98,9 @@ public final class WeatherStore {
         if (Double.isNaN(nt) || Double.isNaN(nh)) return false;
         // A board that is not sending real readings gives all zeros.
         if (nt == 0 && nh == 0 && (Double.isNaN(np) || np == 0)) return false;
+        // Sensor board gave zeros: humidity 0 with no real air pressure (about 100 kPa).
+        if (nh <= 0 && (Double.isNaN(np) || np < 30)) return false;
+        if (!Double.isNaN(np) && np < 30) return false;
         // Ignore impossible values.
         if (nt < -50 || nt > 70 || nh < 0 || nh > 100) return false;
 
@@ -181,6 +184,7 @@ public final class WeatherStore {
                     long time;
                     try { time = Long.parseLong(f[0]); } catch (Exception e) { continue; }
                     if (time < since) continue;
+                    if (isBadRow(f)) continue;
                     if (!first) sb.append(',');
                     first = false;
                     sb.append('[').append(time);
@@ -190,6 +194,17 @@ public final class WeatherStore {
             } catch (Exception ignored) { }
         }
         return sb.append(']').toString();
+    }
+
+    /** A saved row from a moment the sensor board gave zeros (humidity 0, no real pressure). */
+    private static boolean isBadRow(String[] f) {
+        double h = num(f[2]), p = num(f[3]);
+        if (!Double.isNaN(p) && p < 30) return true;
+        return !Double.isNaN(h) && h <= 0 && Double.isNaN(p);
+    }
+
+    private static double num(String s) {
+        try { return s.length() == 0 ? Double.NaN : Double.parseDouble(s); } catch (Exception e) { return Double.NaN; }
     }
 
     public synchronized String logCsv() {

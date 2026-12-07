@@ -197,6 +197,10 @@ public class WeatherService extends Service {
             }
             return true;
         }
+        // Nothing from the micro:bit for 2 minutes: the USB connection may have stalled,
+        // so close it and open it again (the micro:bit itself keeps running).
+        long quiet = usbLastData > 0 ? now - usbLastData : now - usbOpened;
+        if (link.isOpen() && quiet > 120000 && now - usbOpened > 120000) link.close();
         if (!link.isOpen() || link.device() == null || link.device().getDeviceId() != d.getDeviceId()) {
             if (!link.open(usb, d, new UsbLink.Listener() {
                 @Override public void onLine(final String line) {

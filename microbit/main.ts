@@ -26,6 +26,7 @@ const FLASH = true          // flash the LEDs on every broadcast (set false to s
 
 let seq = 0
 let sensorsOk = false
+let failures = 0
 
 radio.setGroup(GROUP)
 radio.setTransmitPower(7)   // strongest
@@ -75,7 +76,17 @@ function readAndSend() {
 
     let t10 = Math.round(parseFloat(temp) * 10)
     let h10 = Math.round(parseFloat(hum) * 10)
-    sensorsOk = !(t10 == 0 && h10 == 0 && pressurePa == 0)
+    // Real air pressure is always about 100000 Pa. Zero (or nonsense) means
+    // the sensor board didn't answer, even if the temperature looks like a number.
+    sensorsOk = pressurePa > 30000 && pressurePa < 120000
+    if (sensorsOk) {
+        failures = 0
+    } else {
+        failures += 1
+        // Still failing after about a minute: restart the micro:bit, which
+        // often clears a stuck sensor connection.
+        if (failures >= 6) control.reset()
+    }
 
     seq = (seq + 1) % 256
     let b = pins.createBuffer(17)
