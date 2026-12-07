@@ -71,7 +71,7 @@ function readAndSend() {
     } else {
         uv = d[0] + "." + d[1]
     }
-    let light = (d[2] << 8) | d[3]
+    let lightVal = (d[2] << 8) | d[3]
 
     let t10 = Math.round(parseFloat(temp) * 10)
     let h10 = Math.round(parseFloat(hum) * 10)
@@ -86,7 +86,7 @@ function readAndSend() {
     b.setNumber(NumberFormat.UInt16LE, 5, h10)
     b.setNumber(NumberFormat.UInt16LE, 7, Math.idiv(pressurePa, 10))
     b.setNumber(NumberFormat.UInt16LE, 9, Math.round(parseFloat(uv) * 100))
-    b.setNumber(NumberFormat.UInt16LE, 11, light)
+    b.setNumber(NumberFormat.UInt16LE, 11, lightVal)
     b[13] = sensorsOk ? 1 : 0
     b.setNumber(NumberFormat.UInt16LE, 14, Math.min(65535, Math.idiv(input.runningTime(), 60000)))
     b[16] = HOPS

@@ -46,7 +46,7 @@ radio.onReceivedBuffer(function (b) {
     let h10 = b.getNumber(NumberFormat.UInt16LE, 5)
     let p10 = b.getNumber(NumberFormat.UInt16LE, 7)      // 0.1 hPa
     let u100 = b.getNumber(NumberFormat.UInt16LE, 9)
-    let light = b.getNumber(NumberFormat.UInt16LE, 11)
+    let lightVal = b.getNumber(NumberFormat.UInt16LE, 11)
 
     // Weather board status (newer weather-board program only): sensors OK,
     // minutes switched on, how many classrooms it was passed through, signal.
@@ -62,7 +62,7 @@ radio.onReceivedBuffer(function (b) {
     // If the sensors failed, send only the status so the app doesn't save zeros.
     if (sensorsOk) {
         serial.writeLine("T:" + dec(t10, 1) + ",H:" + dec(h10, 1) + ",P:" + dec(p10, 2) +
-            ",U:" + dec(u100, 2) + ",L:" + light + status)
+            ",U:" + dec(u100, 2) + ",L:" + lightVal + status)
     } else {
         serial.writeLine(status.substr(1))
     }
